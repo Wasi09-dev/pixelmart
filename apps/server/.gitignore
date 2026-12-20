@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# env files (never commit real secrets - keep the example file)
+.env
+.env.local
+.env*.local
+!.env.example
+
+# logs / testing / misc
+*.log
+npm-debug.log*
+coverage/
+dist/
+.DS_Store
+.vscode/
+.idea/

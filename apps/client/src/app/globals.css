@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Exact colors from pixelmart-design.html (lines 13-22) */
+:root {
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --surface2: #eceef5;
+  --ink: #11131f;
+  --muted: #5b6174;
+  --line: #e1e4ee;
+  --primary: #5a3df0;
+  --primary-dark: #4529d6;
+  --coral: #ff5a36;
+  --lime: #c8f04a;
+  --blue: #1b6bff;
+  --green: #00a878;
+  --amber: #f5a400;
+  --hero: #10101e;
+  --hero2: #17172c;
+  --shadow: 0 18px 44px rgba(17, 19, 31, 0.1);
+  --shadow-sm: 0 6px 20px rgba(17, 19, 31, 0.07);
+  --radius: 18px;
+}
+
+/* Dark mode colors from the design file */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0c15;
+    --surface: #151726;
+    --surface2: #1d1f33;
+    --ink: #f2f3fa;
+    --muted: #a6abc0;
+    --line: #282b44;
+    --shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+    --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+/* Section eyebrow label from the design (mono text + lime/coral squares) */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: 12px;
+}
+.eyebrow::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--lime);
+  box-shadow: 12px 0 0 var(--coral);
+  margin-right: 14px;
+  border-radius: 2px;
+  flex: none;
+}
