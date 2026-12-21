@@ -10,6 +10,7 @@ import Logo from "./Logo";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -64,6 +65,7 @@ export default function Navbar() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2.5 lg:ml-0">
+            <ThemeToggle />
             <button
               type="button"
               aria-label="Open wishlist"

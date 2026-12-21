@@ -24,9 +24,11 @@
   --radius: 18px;
 }
 
-/* Dark mode colors from the design file */
+/* Dark mode colors from the design file.
+   Applies when the OS prefers dark (unless the user manually chose light via
+   the navbar toggle, which adds .light), or when .dark is set manually. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --bg: #0b0c15;
     --surface: #151726;
     --surface2: #1d1f33;
@@ -36,6 +38,17 @@
     --shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
     --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.35);
   }
+}
+
+:root.dark {
+  --bg: #0b0c15;
+  --surface: #151726;
+  --surface2: #1d1f33;
+  --ink: #f2f3fa;
+  --muted: #a6abc0;
+  --line: #282b44;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
 body {
