@@ -1,6 +1,6 @@
 // Product details (/products/[id]) - public page using the design detail layout.
 // Guests are sent to Register (with a redirect back here); logged-in users
-// can add the product to their wishlist or hit the checkout placeholder.
+// can add the product to their wishlist or continue to the payment page.
 // All data goes through lib/api.js - no direct fetch in components.
 "use client";
 
@@ -91,6 +91,7 @@ export default function ProductDetails({ id }) {
   const finalPrice = getFinalPrice(product);
   const discountPercent = product.discountPrice ? Math.round((1 - product.discountPrice / product.price) * 100) : 0;
   const registerHref = `/register?redirect=${encodeURIComponent(`/products/${product.id}`)}`;
+  const checkoutRegisterHref = `/register?redirect=${encodeURIComponent(`/checkout/${product.id}`)}`;
   const lastUpdated = product.createdAt ? new Date(product.createdAt).toLocaleDateString("bn-BD", { month: "short", year: "numeric" }) : "Dec 2026";
   const specs = [
     ["File type", product.fileType || "—"],
@@ -153,7 +154,9 @@ export default function ProductDetails({ id }) {
 
           {user ? (
             <div className="flex flex-wrap gap-2.5">
-              <Button className="flex-1" onClick={() => showToast("Checkout coming soon")}>Buy this Product</Button>
+              <Button asChild className="flex-1">
+                <Link href={`/checkout/${product.id}`}>Buy this Product</Link>
+              </Button>
               <Button variant="dark" className="flex-1" onClick={handleAddToWishlist} disabled={adding}>
                 {adding ? "Adding…" : inWishlist ? "In Wishlist" : "Add to Cart"}
               </Button>
@@ -161,7 +164,7 @@ export default function ProductDetails({ id }) {
           ) : (
             <div className="flex flex-wrap gap-2.5">
               <Button asChild className="flex-1">
-                <Link href={registerHref}>Buy this Product</Link>
+                <Link href={checkoutRegisterHref}>Buy this Product</Link>
               </Button>
               <Button asChild variant="dark" className="flex-1">
                 <Link href={registerHref}>Add to Cart</Link>
