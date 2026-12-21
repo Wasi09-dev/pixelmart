@@ -1,7 +1,6 @@
-// Buyer dashboard (/dashboard/buyer)
-import DashboardOverview from "@/components/dashboard/DashboardOverview";
-import { dashboardData } from "@/data/dashboard";
+// Buyer dashboard (/dashboard/buyer) - real stats from purchases + reviews
+import BuyerOverview from "@/components/buyer/BuyerOverview";
 
 export default function BuyerDashboardPage() {
-  return <DashboardOverview data={dashboardData.buyer} />;
+  return <BuyerOverview />;
 }

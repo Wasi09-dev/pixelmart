@@ -40,6 +40,12 @@ await wishlist.createIndex({ userEmail: 1, productId: 1 }, { unique: true });
 const sellerApplications = db.collection('sellerApplications');
 // One application document per user (a rejected user re-applies by updating it)
 await sellerApplications.createIndex({ userId: 1 }, { unique: true });
+const purchases = db.collection('purchases');
+// One purchase record per Stripe Checkout Session (success page may reload)
+await purchases.createIndex({ stripeSessionId: 1 }, { unique: true });
+const reviews = db.collection('reviews');
+// One review per buyer per product
+await reviews.createIndex({ userEmail: 1, productId: 1 }, { unique: true });
 
 
 
@@ -564,6 +570,103 @@ app.delete("/api/wishlist/:productId", requireUser, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to remove from wishlist" });
+  }
+});
+
+// --- Purchases & Reviews (buyer dashboard) ---
+
+// GET /api/purchases?email=... (own purchases with full product data)
+app.get("/api/purchases", requireUser, async (req, res) => {
+  try {
+    const email = req.query.email || "";
+    if (!requireOwnEmail(req, res, email)) return;
+
+    const orders = await purchases.find({ userEmail: email }).sort({ createdAt: -1 }).toArray();
+    const enriched = await Promise.all(
+      orders.map(async (order) => {
+        const product = await findProductById(order.productId);
+        return { ...order, product };
+      })
+    );
+    res.json({ purchases: enriched, total: enriched.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load purchases" });
+  }
+});
+
+// POST /api/reviews { productId, rating, text } (only buyers who purchased)
+app.post("/api/reviews", requireUser, async (req, res) => {
+  try {
+    const productId = String(req.body.productId || "");
+    const rating = Number(req.body.rating);
+    const text = String(req.body.text || "").trim();
+
+    if (!/^[0-9a-fA-F]{24}$/.test(productId)) return res.status(400).json({ message: "Invalid product id" });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ message: "Rating must be between 1 and 5" });
+    if (text.length < 2) return res.status(400).json({ message: "Please write a short review" });
+
+    const product = await findProductById(productId);
+    if (!product) return res.status(404).json({ message: "Product not found" });
+
+    const purchase = await purchases.findOne({ userEmail: req.user.email, productId: String(product._id) });
+    if (!purchase) return res.status(403).json({ message: "You can only review products you purchased" });
+
+    const doc = { userEmail: req.user.email, userId: req.user.id, productId: String(product._id), rating, text, createdAt: new Date().toISOString() };
+    const result = await reviews.insertOne(doc);
+
+    // Blend into the product's existing rating (seeded products already have counts)
+    const oldCount = Number(product.totalReviews) || 0;
+    const oldAverage = Number(product.averageRating) || 0;
+    const newCount = oldCount + 1;
+    const newAverage = Math.round(((oldAverage * oldCount + rating) / newCount) * 10) / 10;
+    await products.updateOne(
+      { _id: product._id },
+      { $set: { averageRating: newAverage, totalReviews: newCount } }
+    );
+
+    res.status(201).json({ ...doc, _id: result.insertedId });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ message: "Already reviewed" });
+    console.error(err);
+    res.status(500).json({ message: "Failed to save review" });
+  }
+});
+
+// GET /api/reviews/me?email=... (own reviews with product data)
+app.get("/api/reviews/me", requireUser, async (req, res) => {
+  try {
+    const email = req.query.email || "";
+    if (!requireOwnEmail(req, res, email)) return;
+
+    const own = await reviews.find({ userEmail: email }).sort({ createdAt: -1 }).toArray();
+    const enriched = await Promise.all(
+      own.map(async (review) => ({ ...review, product: await findProductById(review.productId) }))
+    );
+    res.json({ reviews: enriched, total: enriched.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load reviews" });
+  }
+});
+
+// GET /api/products/:id/reviews (public list for the product page)
+app.get("/api/products/:id/reviews", async (req, res) => {
+  try {
+    const productId = req.params.id;
+    if (!/^[0-9a-fA-F]{24}$/.test(productId)) return res.status(400).json({ message: "Invalid product id" });
+
+    const list = await reviews.find({ productId }).sort({ createdAt: -1 }).toArray();
+    const enriched = await Promise.all(
+      list.map(async (review) => {
+        const reviewer = await findUserById(review.userId);
+        return { ...review, reviewerName: reviewer?.name || "Buyer" };
+      })
+    );
+    res.json({ reviews: enriched, total: enriched.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load reviews" });
   }
 });
 

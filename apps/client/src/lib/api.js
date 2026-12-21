@@ -218,3 +218,34 @@ export async function addToWishlist(email, productId) {
 export async function removeFromWishlist(email, productId) {
   return apiWrite("DELETE", `/api/wishlist/${productId}?email=${encodeURIComponent(email)}`);
 }
+
+// --- Purchases & Reviews (buyer dashboard) ---
+
+// GET /api/purchases?email=... (own purchases with product data attached)
+export async function getMyPurchases(email) {
+  const data = await apiWrite("GET", `/api/purchases?email=${encodeURIComponent(email)}`);
+  return (data.purchases || []).map((order) => ({
+    ...order,
+    product: order.product ? mapProduct(order.product) : null,
+  }));
+}
+
+// POST /api/reviews { productId, rating, text } (only after purchase; duplicate -> 409)
+export async function createReview(productId, rating, text) {
+  return apiWrite("POST", "/api/reviews", { productId, rating, text });
+}
+
+// GET /api/reviews/me?email=... (own reviews with product data attached)
+export async function getMyReviews(email) {
+  const data = await apiWrite("GET", `/api/reviews/me?email=${encodeURIComponent(email)}`);
+  return (data.reviews || []).map((review) => ({
+    ...review,
+    product: review.product ? mapProduct(review.product) : null,
+  }));
+}
+
+// GET /api/products/:id/reviews (public, for the product details page)
+export async function getProductReviews(productId) {
+  const data = await apiGet(`/api/products/${productId}/reviews`);
+  return data.reviews || [];
+}

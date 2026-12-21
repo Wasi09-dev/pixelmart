@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { stripe } from "@/lib/stripe";
-import { findProductById } from "@/lib/db-products";
+import { findProductById, recordPurchase } from "@/lib/db-products";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +19,14 @@ export default async function SuccessPage({ searchParams }) {
       stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
       const productId = stripeSession.metadata?.productId;
       if (productId) product = await findProductById(productId);
+      // Paid? Record the purchase for My Purchases (safe on refresh - unique session id)
+      if (stripeSession.payment_status === "paid" && product) {
+        try {
+          await recordPurchase({ stripeSession, product });
+        } catch (err) {
+          console.error("Failed to record purchase", err);
+        }
+      }
     } catch {
       loadError = true;
     }

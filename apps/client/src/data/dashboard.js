@@ -3,7 +3,14 @@
 
 export const dashboardData = {
   buyer: {
-    nav: [{ label: "Overview", href: "/dashboard/buyer" }, "My Purchases", "Downloads", "My Reviews", { label: "Wishlist", href: "/dashboard/buyer/wishlist" }, { label: "Profile", href: "/dashboard/buyer/profile" }],
+    nav: [
+      { label: "Overview", href: "/dashboard/buyer" },
+      { label: "My Purchases", href: "/dashboard/buyer/my-purchases" },
+      { label: "Downloads", href: "/dashboard/buyer/downloads" },
+      { label: "My Reviews", href: "/dashboard/buyer/my-reviews" },
+      { label: "Wishlist", href: "/dashboard/buyer/wishlist" },
+      { label: "Profile", href: "/dashboard/buyer/profile" },
+    ],
     stats: ["Total purchases", "Total spent", "Downloadable", "My reviews"],
     chartTitle: "Spending by month ($)",
     sideTitle: "Purchases by category",
