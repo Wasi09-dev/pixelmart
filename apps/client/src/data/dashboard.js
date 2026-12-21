@@ -23,7 +23,7 @@ export const dashboardData = {
       { label: "My Products", href: "/dashboard/seller/my-products" },
       { label: "Sales", href: "/dashboard/seller/sales" },
       { label: "Earnings", href: "/dashboard/seller/earnings" },
-      "Reviews",
+      { label: "Reviews", href: "/dashboard/seller/reviews" },
       { label: "Profile", href: "/dashboard/seller/profile" },
     ],
     stats: ["Total products", "Pending review", "Total sales", "Net earnings"],

@@ -240,6 +240,16 @@ export async function getSellerSales() {
   return apiWrite("GET", "/api/seller/sales");
 }
 
+// GET /api/seller/reviews (seller only: reviews on own products)
+export async function getSellerReviews() {
+  return apiWrite("GET", "/api/seller/reviews");
+}
+
+// GET /api/admin/overview (admin only: user/seller/pending/revenue stats)
+export async function getAdminOverview() {
+  return apiWrite("GET", "/api/admin/overview");
+}
+
 // GET /api/reviews/me?email=... (own reviews with product data attached)
 export async function getMyReviews(email) {
   const data = await apiWrite("GET", `/api/reviews/me?email=${encodeURIComponent(email)}`);

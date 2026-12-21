@@ -382,6 +382,61 @@ app.patch("/api/admin/users/:id/ban", requireAdmin, async (req, res) => {
   }
 });
 
+// GET /api/admin/overview (admin dashboard stats: users, sellers, pending approvals, revenue)
+app.get("/api/admin/overview", requireAdmin, async (req, res) => {
+  try {
+    const [allUsers, pendingCount, allPurchases, recentPending] = await Promise.all([
+      usersCollection.find({}).project({ role: 1 }).toArray(),
+      sellerApplications.countDocuments({ status: "pending" }),
+      purchases.find({}).project({ amountCents: 1, createdAt: 1 }).toArray(),
+      sellerApplications.find({ status: "pending" }).sort({ createdAt: -1 }).limit(5).toArray(),
+    ]);
+
+    const roleCounts = { buyer: 0, seller: 0, admin: 0 };
+    for (const u of allUsers) {
+      const role = ["buyer", "seller", "admin"].includes(u.role) ? u.role : "buyer";
+      roleCounts[role] += 1;
+    }
+
+    const grossCents = allPurchases.reduce((s, p) => s + (p.amountCents || 0), 0);
+
+    // Last 6 months of gross revenue for the chart
+    const now = new Date();
+    const monthly = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthly.push({ label: d.toLocaleString("en", { month: "short" }), year: d.getFullYear(), month: d.getMonth(), grossCents: 0 });
+    }
+    for (const p of allPurchases) {
+      const d = new Date(p.createdAt);
+      const bucket = monthly.find((m) => m.year === d.getFullYear() && m.month === d.getMonth());
+      if (bucket) bucket.grossCents += p.amountCents || 0;
+    }
+
+    const pendingApplications = await Promise.all(
+      recentPending.map(async (application) => {
+        const applicant = await findUserById(application.userId);
+        return { ...application, applicantName: applicant?.name || "", applicantRole: applicant?.role || "buyer" };
+      })
+    );
+
+    res.json({
+      totalUsers: allUsers.length,
+      sellers: roleCounts.seller,
+      buyers: roleCounts.buyer,
+      admins: roleCounts.admin,
+      pendingApprovals: pendingCount,
+      grossCents,
+      totalPurchases: allPurchases.length,
+      monthly,
+      pendingApplications,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load admin overview" });
+  }
+});
+
 // GET /api/admin/products (admin sees every product, any status)
 app.get("/api/admin/products", requireAdmin, async (req, res) => {
   try {
@@ -749,6 +804,38 @@ app.get("/api/seller/sales", requireSeller, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load sales" });
+  }
+});
+
+// GET /api/seller/reviews (seller only - reviews on own products)
+app.get("/api/seller/reviews", requireSeller, async (req, res) => {
+  try {
+    const ownProducts = await products.find({ sellerId: req.user.id }).toArray();
+    const byId = new Map(ownProducts.map((p) => [String(p._id), p]));
+    const ownIds = [...byId.keys()];
+
+    const ownReviews = ownIds.length
+      ? await reviews.find({ productId: { $in: ownIds } }).sort({ createdAt: -1 }).toArray()
+      : [];
+
+    const enriched = await Promise.all(
+      ownReviews.map(async (review) => {
+        const reviewer = await findUserById(review.userId);
+        const product = byId.get(String(review.productId));
+        return {
+          ...review,
+          reviewerName: reviewer?.name || "Buyer",
+          productName: product?.productName || "Product",
+          thumbnail: product?.thumbnail || "",
+        };
+      })
+    );
+
+    const average = enriched.length ? Math.round((enriched.reduce((s, r) => s + r.rating, 0) / enriched.length) * 10) / 10 : 0;
+    res.json({ reviews: enriched, total: enriched.length, averageRating: average });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load reviews" });
   }
 });
 
