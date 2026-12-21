@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { getSellerApplications, setSellerApplicationStatus } from "@/lib/api";
+import { useToast } from "@/components/toast/ToastProvider";
 import { getInitials } from "@/lib/format";
 
 function statusClass(status) {
@@ -14,6 +15,7 @@ function statusClass(status) {
 }
 
 export default function SellerApplicationsList() {
+  const { showToast } = useToast();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -35,6 +37,7 @@ export default function SellerApplicationsList() {
       setApplications((prev) =>
         prev.map((a) => (String(a._id) === String(updated._id) ? { ...a, ...updated, applicantRole: updated.applicantRole || a.applicantRole } : a))
       );
+      if (status === "approved") showToast("Seller approved successfully");
     } catch (err) {
       setError(err.message || "Could not update this application.");
     } finally {

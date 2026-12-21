@@ -6,6 +6,7 @@ import { stripe } from "@/lib/stripe";
 import { findProductById, recordPurchase } from "@/lib/db-products";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import PurchaseSuccessToast from "@/components/checkout/PurchaseSuccessToast";
 
 export default async function SuccessPage({ searchParams }) {
   const { session_id: sessionId } = await searchParams;
@@ -40,6 +41,7 @@ export default async function SuccessPage({ searchParams }) {
       <div className="mx-auto max-w-[560px] rounded-[22px] border border-border bg-surface p-10 text-center shadow-card">
         {isPaid ? (
           <>
+            <PurchaseSuccessToast sessionId={stripeSession.id} />
             <CheckCircle2 className="mx-auto mb-4 h-16 w-16 text-green" />
             <h1 className="mb-2 text-[28px] font-extrabold tracking-[-0.02em]">Payment successful</h1>
             <p className="mb-6 text-muted">

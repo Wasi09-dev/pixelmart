@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { createProduct, getProductMeta, updateProduct } from "@/lib/api";
+import { useToast } from "@/components/toast/ToastProvider";
 
 const inputClass =
   "w-full rounded-[11px] border border-border bg-surface px-[13px] py-[10px] outline-none focus:border-primary";
@@ -27,6 +28,7 @@ function Field({ label, hint, children }) {
 
 export default function ProductForm({ product = null }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const isEdit = Boolean(product);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -97,8 +99,10 @@ export default function ProductForm({ product = null }) {
     try {
       if (isEdit) {
         await updateProduct(product.id, payload);
+        showToast("Product updated successfully");
       } else {
         await createProduct(payload);
+        showToast("Product added successfully");
       }
       router.push("/dashboard/seller/my-products");
       router.refresh();

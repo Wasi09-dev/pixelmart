@@ -4,11 +4,12 @@
 // All data goes through lib/api.js - no direct fetch in components.
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
+import { useToast } from "@/components/toast/ToastProvider";
 import { addToWishlist, getMyPurchases, getMyReviews, getProductById, getProductReviews, getWishlist } from "@/lib/api";
 import ReviewForm, { StarsDisplay } from "@/components/reviews/ReviewForm";
 import { formatMoney, getFinalPrice, getInitials, getSellerColor } from "@/lib/format";
@@ -24,15 +25,10 @@ export default function ProductDetails({ id }) {
   const [notFound, setNotFound] = useState(false);
   const [inWishlist, setInWishlist] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [toast, setToast] = useState("");
+  const { showToast } = useToast();
   const [reviewsList, setReviewsList] = useState([]);
   const [purchased, setPurchased] = useState(false);
   const [myReview, setMyReview] = useState(null);
-
-  const showToast = useCallback((message) => {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 3000);
-  }, []);
 
   useEffect(() => {
     getProductById(id)
@@ -272,11 +268,6 @@ export default function ProductDetails({ id }) {
         )}
       </section>
 
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 z-[120] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[14px] bg-[#141527] px-[22px] py-3.5 text-center font-bold text-white shadow-card" role="status">
-          {toast}
-        </div>
-      )}
     </main>
   );
 }

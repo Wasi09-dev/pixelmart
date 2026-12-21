@@ -5,6 +5,7 @@ import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import WishlistProvider from "@/components/wishlist/WishlistProvider";
+import ToastProvider from "@/components/toast/ToastProvider";
 
 // Design fonts: Plus Jakarta Sans (body) + IBM Plex Mono (numbers/labels)
 const jakarta = Plus_Jakarta_Sans({
@@ -32,9 +33,11 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${jakarta.variable} ${plexMono.variable} antialiased`}>
         <WishlistProvider>
-          <Navbar />
-          {children}
-          <Footer />
+          <ToastProvider>
+            <Navbar />
+            {children}
+            <Footer />
+          </ToastProvider>
         </WishlistProvider>
       </body>
     </html>
