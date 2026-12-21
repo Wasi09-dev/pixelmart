@@ -214,6 +214,25 @@ function cleanProductData(body) {
   };
 }
 
+// Returns an error message string, or null when the product data is valid
+function validateProductData(data) {
+  if (!data.productName || !data.category || !(data.regularPrice > 0)) {
+    return "Product name, category and a valid regular price are required";
+  }
+  if (data.discountPrice < 0 || (data.discountPrice > 0 && data.discountPrice >= data.regularPrice)) {
+    return "Discount price must be 0 or less than the regular price";
+  }
+  if (data.thumbnail) {
+    try {
+      const parsed = new URL(data.thumbnail);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("bad protocol");
+    } catch {
+      return "Thumbnail must be a valid image URL starting with http:// or https:// (or leave it empty)";
+    }
+  }
+  return null;
+}
+
 async function findProductById(id) {
   // _id may be stored as ObjectId or as a plain string
   const idQuery = ObjectId.isValid(id) && id.length === 24 ? { $in: [new ObjectId(id), id] } : id;
@@ -228,9 +247,8 @@ function canEdit(product, user) {
 app.post("/api/products", requireSeller, async (req, res) => {
   try {
     const data = cleanProductData(req.body);
-    if (!data.productName || !data.category || !(data.regularPrice > 0)) {
-      return res.status(400).json({ message: "Product name, category and a valid regular price are required" });
-    }
+    const validationError = validateProductData(data);
+    if (validationError) return res.status(400).json({ message: validationError });
     const doc = {
       ...data,
       fileStorageKey: "",
@@ -258,9 +276,8 @@ app.put("/api/products/:id", requireSeller, async (req, res) => {
     if (!canEdit(existing, req.user)) return res.status(403).json({ message: "You can only edit your own products" });
 
     const data = cleanProductData(req.body);
-    if (!data.productName || !data.category || !(data.regularPrice > 0)) {
-      return res.status(400).json({ message: "Product name, category and a valid regular price are required" });
-    }
+    const validationError = validateProductData(data);
+    if (validationError) return res.status(400).json({ message: validationError });
     const updated = await products.findOneAndUpdate(
       { _id: existing._id },
       { $set: data },

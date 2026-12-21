@@ -53,7 +53,10 @@ export async function recordPurchase({ stripeSession, product }) {
 }
 
 // Effective selling price in cents (discounted price when present), for Stripe.
+// A discount above the regular price is treated as invalid and ignored.
 export function getPriceInCents(product) {
-  const price = product.discountPrice > 0 ? product.discountPrice : product.regularPrice;
-  return Math.round(Number(price || 0) * 100);
+  const regular = Number(product.regularPrice) || 0;
+  const discount = Number(product.discountPrice) || 0;
+  const price = discount > 0 && discount < regular ? discount : regular;
+  return Math.round(price * 100);
 }

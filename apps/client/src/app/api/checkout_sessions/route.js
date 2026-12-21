@@ -26,6 +26,16 @@ export async function POST(request) {
       return NextResponse.redirect(`${origin}/checkout/${productId}`, 303);
     }
 
+    // Only send Stripe a thumbnail when it is a real http(s) URL -
+    // a text value like "Velit dolore volupta" makes Stripe reject the session.
+    let stripeImages;
+    try {
+      const parsed = new URL(String(product.thumbnail || "").trim());
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") stripeImages = [parsed.toString()];
+    } catch {
+      stripeImages = undefined;
+    }
+
     const unitAmount = getPriceInCents(product);
     if (!(unitAmount > 0)) {
       return NextResponse.json({ error: "Invalid product price" }, { status: 400 });
@@ -43,7 +53,7 @@ export async function POST(request) {
             product_data: {
               name: product.productName,
               description: product.shortDescription || undefined,
-              images: product.thumbnail ? [product.thumbnail] : undefined,
+              images: stripeImages,
             },
           },
         },

@@ -67,6 +67,17 @@ export default function ProductForm({ product = null }) {
     if (form.productName.trim().length < 3) return setError("Product name must be at least 3 characters.");
     if (!form.category) return setError("Please choose a category.");
     if (!(Number(form.regularPrice) > 0)) return setError("Regular price must be greater than 0.");
+    if (Number(form.discountPrice) < 0 || (Number(form.discountPrice) > 0 && Number(form.discountPrice) >= Number(form.regularPrice))) {
+      return setError("Discount price must be 0 or less than the regular price.");
+    }
+    if (form.thumbnail.trim()) {
+      try {
+        const parsed = new URL(form.thumbnail.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("bad protocol");
+      } catch {
+        return setError("Thumbnail must be a valid image URL starting with http:// or https:// (or leave it empty).");
+      }
+    }
 
     const payload = {
       productName: form.productName.trim(),
