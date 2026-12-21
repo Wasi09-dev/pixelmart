@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import ProductMock from "./ProductMock";
 import { Button } from "@/components/ui/button";
-import { formatMoney, getFinalPrice, getInitials, getSellerColor } from "@/data/home";
+import { formatMoney, getFinalPrice, getInitials, getSellerColor } from "@/lib/format";
 
 export default function ProductCard({ product }) {
   const finalPrice = getFinalPrice(product);

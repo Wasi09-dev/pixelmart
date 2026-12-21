@@ -1,7 +1,8 @@
 // "Customer Reviews" section (temporary sample data).
 import { Star } from "lucide-react";
 import SectionHead from "./SectionHead";
-import { getInitials, reviews } from "@/data/home";
+import { reviews } from "@/data/home";
+import { getInitials } from "@/lib/format";
 
 export default function Reviews() {
   return (

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { deleteProduct, getMyProducts } from "@/lib/api";
-import { formatMoney, getFinalPrice } from "@/data/home";
+import { formatMoney, getFinalPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 

@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { getUsers, setUserBanned, updateUserRole } from "@/lib/api";
-import { getInitials } from "@/data/home";
+import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const ROLES = ["buyer", "seller", "admin"];

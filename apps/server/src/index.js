@@ -37,6 +37,9 @@ const products = db.collection('pixelproducts')
 const wishlist = db.collection('wishlist');
 // One wishlist entry per (user, product) - duplicates are rejected by MongoDB
 await wishlist.createIndex({ userEmail: 1, productId: 1 }, { unique: true });
+const sellerApplications = db.collection('sellerApplications');
+// One application document per user (a rejected user re-applies by updating it)
+await sellerApplications.createIndex({ userId: 1 }, { unique: true });
 
 
 
@@ -364,6 +367,106 @@ app.get("/api/admin/products", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load products" });
+  }
+});
+
+// --- Seller applications (buyer applies -> admin approves/rejects -> role becomes seller) ---
+
+// POST /api/seller-applications { email, phone } (logged-in user, email must match token)
+app.post("/api/seller-applications", requireUser, async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim();
+    const phone = String(req.body.phone || "").trim();
+    if (email !== req.user.email) return res.status(403).json({ message: "Email must match your account email" });
+    if (phone.replace(/\D/g, "").length < 6) return res.status(400).json({ message: "Please enter a valid phone number" });
+
+    const existing = await sellerApplications.findOne({ userId: req.user.id });
+    if (existing?.status === "approved") return res.status(409).json({ message: "You are already a seller" });
+    if (existing?.status === "pending") return res.status(409).json({ message: "Application already under review" });
+
+    if (existing) {
+      // Re-applying after a rejection: reset the same document to pending
+      const updated = await sellerApplications.findOneAndUpdate(
+        { _id: existing._id },
+        { $set: { phone, status: "pending", reviewedAt: null, reviewedBy: null, createdAt: new Date().toISOString() } },
+        { returnDocument: "after" }
+      );
+      return res.json(updated);
+    }
+
+    const doc = { userId: req.user.id, email, phone, status: "pending", reviewedAt: null, reviewedBy: null, createdAt: new Date().toISOString() };
+    const result = await sellerApplications.insertOne(doc);
+    res.status(201).json({ ...doc, _id: result.insertedId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to submit application" });
+  }
+});
+
+// GET /api/seller-applications/me (own application status)
+app.get("/api/seller-applications/me", requireUser, async (req, res) => {
+  try {
+    const application = await sellerApplications.findOne({ userId: req.user.id });
+    res.json({ application });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load application" });
+  }
+});
+
+// GET /api/admin/seller-applications (admin list, with applicant role)
+app.get("/api/admin/seller-applications", requireAdmin, async (req, res) => {
+  try {
+    const applications = await sellerApplications.find({}).sort({ createdAt: -1 }).toArray();
+    const enriched = await Promise.all(
+      applications.map(async (appDoc) => {
+        const applicant = await findUserById(appDoc.userId);
+        return {
+          ...appDoc,
+          applicantName: applicant?.name || "",
+          applicantImage: applicant?.image || "",
+          applicantRole: applicant?.role || "buyer",
+        };
+      })
+    );
+    res.json({ applications: enriched, total: enriched.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load seller applications" });
+  }
+});
+
+// PATCH /api/admin/seller-applications/:id/status { status: "approved" | "rejected" }
+app.patch("/api/admin/seller-applications/:id/status", requireAdmin, async (req, res) => {
+  try {
+    const status = String(req.body.status || "");
+    if (status !== "approved" && status !== "rejected") {
+      return res.status(400).json({ message: "Status must be approved or rejected" });
+    }
+    const id = req.params.id;
+    const idQuery = ObjectId.isValid(id) && id.length === 24 ? { $in: [new ObjectId(id), id] } : id;
+    const existing = await sellerApplications.findOne({ _id: idQuery });
+    if (!existing) return res.status(404).json({ message: "Application not found" });
+    if (existing.status !== "pending") return res.status(409).json({ message: "Application already reviewed" });
+
+    const updated = await sellerApplications.findOneAndUpdate(
+      { _id: existing._id },
+      { $set: { status, reviewedAt: new Date().toISOString(), reviewedBy: req.user.id } },
+      { returnDocument: "after" }
+    );
+
+    let applicantRole = "buyer";
+    if (status === "approved") {
+      // Approval promotes the applicant's account to seller right away
+      const applicantIdQuery = ObjectId.isValid(existing.userId) && existing.userId.length === 24 ? { $in: [new ObjectId(existing.userId), existing.userId] } : existing.userId;
+      await usersCollection.updateOne({ _id: applicantIdQuery }, { $set: { role: "seller" } });
+      applicantRole = "seller";
+    }
+
+    res.json({ ...updated, applicantRole });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update application" });
   }
 });
 

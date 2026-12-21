@@ -10,7 +10,7 @@ import { Star } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { addToWishlist, getProductById, getWishlist } from "@/lib/api";
-import { formatMoney, getFinalPrice, getInitials, getSellerColor } from "@/data/home";
+import { formatMoney, getFinalPrice, getInitials, getSellerColor } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import ProductMock from "@/components/home/ProductMock";
 
@@ -91,7 +91,7 @@ export default function ProductDetails({ id }) {
   const finalPrice = getFinalPrice(product);
   const discountPercent = product.discountPrice ? Math.round((1 - product.discountPrice / product.price) * 100) : 0;
   const registerHref = `/register?redirect=${encodeURIComponent(`/products/${product.id}`)}`;
-  const lastUpdated = product.createdAt ? new Date(product.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "Dec 2026";
+  const lastUpdated = product.createdAt ? new Date(product.createdAt).toLocaleDateString("bn-BD", { month: "short", year: "numeric" }) : "Dec 2026";
   const specs = [
     ["File type", product.fileType || "—"],
     ["File size", product.fileSize || "—"],

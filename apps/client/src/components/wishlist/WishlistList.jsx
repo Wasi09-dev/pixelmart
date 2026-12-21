@@ -8,7 +8,7 @@ import { Trash2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useWishlist } from "./WishlistProvider";
 import { getWishlist, removeFromWishlist } from "@/lib/api";
-import { formatMoney, getFinalPrice } from "@/data/home";
+import { formatMoney, getFinalPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 export default function WishlistList() {

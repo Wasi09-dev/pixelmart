@@ -177,6 +177,30 @@ export async function getAdminProducts() {
   return (data.products || []).map(mapProduct);
 }
 
+// --- Seller applications (buyer applies, admin approves/rejects) ---
+
+// POST /api/seller-applications { email, phone }
+export async function submitSellerApplication(email, phone) {
+  return apiWrite("POST", "/api/seller-applications", { email, phone });
+}
+
+// GET /api/seller-applications/me (own application, or null)
+export async function getMySellerApplication() {
+  const data = await apiWrite("GET", "/api/seller-applications/me");
+  return data.application || null;
+}
+
+// GET /api/admin/seller-applications (admin only)
+export async function getSellerApplications() {
+  const data = await apiWrite("GET", "/api/admin/seller-applications");
+  return data.applications || [];
+}
+
+// PATCH /api/admin/seller-applications/:id/status { status }
+export async function setSellerApplicationStatus(id, status) {
+  return apiWrite("PATCH", `/api/admin/seller-applications/${id}/status`, { status });
+}
+
 // --- Wishlist (JWT required; the token's email must match the account) ---
 
 // GET /api/wishlist?email=... (full product data)

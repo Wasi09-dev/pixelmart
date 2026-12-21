@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { getInitials } from "@/data/home";
+import { getInitials } from "@/lib/format";
 import { roleColors, roleLabels } from "@/data/dashboard";
 import { cn } from "@/lib/utils";
 

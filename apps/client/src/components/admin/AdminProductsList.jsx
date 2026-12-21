@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { getAdminProducts } from "@/lib/api";
-import { formatMoney, getFinalPrice } from "@/data/home";
+import { formatMoney, getFinalPrice } from "@/lib/format";
 
 function statusClass(status) {
   if (status === "Approved") return "bg-[#dcf5ea] text-[#067647] dark:bg-[#0c3527] dark:text-[#6ce9b8]";

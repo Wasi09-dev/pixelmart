@@ -39,29 +39,5 @@ export const reviews = [
   { name: "Rahim Uddin", product: "Design Systems — Complete Guide", stars: 5, text: "Finally a design book with real examples instead of theory. Worth every dollar.", color: "#00a878" },
   { name: "Elena Petrova", product: "Pixel Icon Pack — 2,400 Icons", stars: 4, text: "Beautiful consistent style. Would love more finance icons, but updates keep coming.", color: "#1b6bff" },
 ];
-
-// Small helpers shared by the home components
-export function getInitials(name) {
-  return name.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
-}
-
-export function formatMoney(amount) {
-  return amount % 1 === 0 ? `$${amount}` : `$${amount.toFixed(2)}`;
-}
-
-const sellerColors = {
-  "Nova Studio": "#5a3df0",
-  PixelForge: "#ff5a36",
-  IconLab: "#00a878",
-  "Maya Chen": "#1b6bff",
-  DeckWorks: "#f5a400",
-  CodeNest: "#141527",
-};
-
-export function getSellerColor(seller) {
-  return sellerColors[seller] || "#5a3df0";
-}
-
-export function getFinalPrice(product) {
-  return product.discountPrice || product.price;
-}
+// Shared helpers (formatMoney, getFinalPrice, getInitials, getSellerColor)
+// live in "@/lib/format" - this file only holds home page data.

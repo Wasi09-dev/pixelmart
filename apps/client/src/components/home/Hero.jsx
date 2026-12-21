@@ -1,11 +1,14 @@
-// Hero section (dark). Search goes to /explore?q=... (server-side search, later step).
+// Hero section (dark). Typing shows live product suggestions (server search
+// via lib/api.js, same query as Explore); Search/Enter goes to /explore?q=...
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, ShieldCheck, Zap } from "lucide-react";
 import ProductMock from "./ProductMock";
+import { getProducts } from "@/lib/api";
+import { formatMoney, getFinalPrice } from "@/lib/format";
 
 const heroTags = [
   { label: "Dashboard UI", tag: "dashboard" },
@@ -25,9 +28,59 @@ const heroStats = [
 export default function Hero() {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const searchRef = useRef(null);
+
+  // Live suggestions: same server-side search as the Explore page (lib/api.js)
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      getProducts({ q, limit: 6 })
+        .then((data) => {
+          if (cancelled) return;
+          setSuggestions(data.products);
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  // Close the suggestion list on outside click or Escape
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (searchRef.current && !searchRef.current.contains(event.target)) setShowSuggestions(false);
+    }
+    function handleEscape(event) {
+      if (event.key === "Escape") setShowSuggestions(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   function handleSearch(event) {
     event.preventDefault();
+    setShowSuggestions(false);
     const q = query.trim();
     router.push(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
   }
@@ -58,22 +111,77 @@ export default function Hero() {
             by PixelMart, ready to download in seconds.
           </p>
 
-          <form onSubmit={handleSearch} className="flex max-w-[580px] gap-1.5 rounded-2xl bg-white p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              type="search"
-              placeholder="Search templates, UI kits, creators…"
-              aria-label="Search products"
-              className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base text-[#11131f] outline-none"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-[11px] text-[15px] font-bold text-white hover:bg-primary-dark"
-            >
-              <Search className="h-[18px] w-[18px]" /> Search
-            </button>
-          </form>
+          <div ref={searchRef} className="relative max-w-[580px]">
+            <form onSubmit={handleSearch} className="flex gap-1.5 rounded-2xl bg-white p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+                type="search"
+                placeholder="Search templates, UI kits, creators…"
+                aria-label="Search products"
+                className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base text-[#11131f] outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-[11px] text-[15px] font-bold text-white hover:bg-primary-dark"
+              >
+                <Search className="h-[18px] w-[18px]" /> Search
+              </button>
+            </form>
+
+            {showSuggestions && query.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white text-[#11131f] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+                {searching ? (
+                  <p className="px-5 py-4 text-sm font-semibold text-muted">Searching…</p>
+                ) : suggestions.length === 0 ? (
+                  <p className="px-5 py-4 text-sm font-semibold text-muted">No products found for “{query.trim()}”</p>
+                ) : (
+                  <>
+                    <ul className="max-h-[256px] overflow-y-auto py-2">
+                      {suggestions.map((product) => (
+                        <li key={product.id}>
+                          <Link
+                            href={`/products/${product.id}`}
+                            onClick={() => setShowSuggestions(false)}
+                            className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface2"
+                          >
+                            <span className="relative aspect-[16/10] w-[72px] flex-none overflow-hidden rounded-lg bg-surface2">
+                              {product.thumbnail ? (
+                                <img src={product.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+                              ) : (
+                                <ProductMock type={product.mock} colorA={product.colorA} colorB={product.colorB} />
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <b className="block truncate text-[15px]">{product.name}</b>
+                              <span className="block truncate text-[13px] font-semibold text-muted">
+                                {product.category} · by {product.seller}
+                              </span>
+                            </span>
+                            <strong className="flex-none text-[15px]">
+                              {formatMoney(getFinalPrice(product))}
+                              {product.discountPrice > 0 && <s className="ml-1 text-xs font-semibold text-muted">{formatMoney(product.price)}</s>}
+                            </strong>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href={`/explore?q=${encodeURIComponent(query.trim())}`}
+                      onClick={() => setShowSuggestions(false)}
+                      className="block border-t border-border px-5 py-3 text-center text-sm font-bold text-primary hover:bg-surface2"
+                    >
+                      See all results for “{query.trim()}” →
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
             {heroTags.map((item) => (

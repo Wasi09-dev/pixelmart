@@ -3,7 +3,7 @@
 
 export const dashboardData = {
   buyer: {
-    nav: [{ label: "Overview", href: "/dashboard/buyer" }, "My Purchases", "Downloads", "My Reviews", { label: "Wishlist", href: "/dashboard/buyer/wishlist" }, "Profile"],
+    nav: [{ label: "Overview", href: "/dashboard/buyer" }, "My Purchases", "Downloads", "My Reviews", { label: "Wishlist", href: "/dashboard/buyer/wishlist" }, { label: "Profile", href: "/dashboard/buyer/profile" }],
     stats: ["Total purchases", "Total spent", "Downloadable", "My reviews"],
     chartTitle: "Spending by month ($)",
     sideTitle: "Purchases by category",
@@ -17,7 +17,7 @@ export const dashboardData = {
       "Sales",
       "Earnings",
       "Reviews",
-      "Profile",
+      { label: "Profile", href: "/dashboard/seller/profile" },
     ],
     stats: ["Total products", "Pending review", "Total sales", "Net earnings"],
     chartTitle: "Monthly earnings ($)",
@@ -25,7 +25,7 @@ export const dashboardData = {
     tableTitle: "Best-selling products",
   },
   admin: {
-    nav: [{ label: "Overview", href: "/dashboard/admin" }, { label: "Users", href: "/dashboard/admin/users" }, "Seller Applications", { label: "Products", href: "/dashboard/admin/products" }, "Orders", "Payments", "Reviews"],
+    nav: [{ label: "Overview", href: "/dashboard/admin" }, { label: "Users", href: "/dashboard/admin/users" }, { label: "Seller Applications", href: "/dashboard/admin/seller-applications" }, { label: "Products", href: "/dashboard/admin/products" }, "Orders", "Payments", "Reviews", { label: "Profile", href: "/dashboard/admin/profile" }],
     stats: ["Total users", "Sellers", "Pending approvals", "Gross revenue"],
     chartTitle: "Monthly revenue ($)",
     sideTitle: "Users by role",

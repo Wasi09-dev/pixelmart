@@ -8,7 +8,7 @@ import { Sparkles } from "lucide-react";
 import ProductMock from "./ProductMock";
 import SectionHead from "./SectionHead";
 import { Button } from "@/components/ui/button";
-import { formatMoney, getFinalPrice } from "@/data/home";
+import { formatMoney, getFinalPrice } from "@/lib/format";
 import { getTrendingProducts } from "@/lib/api";
 
 export default function TrendingProducts() {

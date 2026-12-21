@@ -2,7 +2,8 @@
 import Link from "next/link";
 import SectionHead from "./SectionHead";
 import { Button } from "@/components/ui/button";
-import { creators, getInitials } from "@/data/home";
+import { creators } from "@/data/home";
+import { getInitials } from "@/lib/format";
 
 export default function FeaturedCreators() {
   return (
