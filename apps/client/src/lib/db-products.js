@@ -35,6 +35,8 @@ export async function recordPurchase({ stripeSession, product }) {
     userEmail: stripeSession.metadata?.userEmail || stripeSession.customer_email || "",
     productId: String(product._id),
     productName: product.productName || "",
+    sellerId: product.sellerId || "",
+    sellerName: product.sellerName || "",
     amountCents: stripeSession.amount_total || 0,
     currency: stripeSession.currency || "usd",
     stripeSessionId: stripeSession.id,
@@ -45,6 +47,8 @@ export async function recordPurchase({ stripeSession, product }) {
 
   try {
     await db.collection("purchases").insertOne(doc);
+    // Keep the product's public sales counter in sync (new purchases only)
+    await db.collection("pixelproducts").updateOne({ _id: product._id }, { $inc: { totalSales: 1 } });
     return doc;
   } catch (err) {
     if (err.code === 11000) return null; // already recorded on an earlier load

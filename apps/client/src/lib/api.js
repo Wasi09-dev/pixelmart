@@ -235,6 +235,11 @@ export async function createReview(productId, rating, text) {
   return apiWrite("POST", "/api/reviews", { productId, rating, text });
 }
 
+// GET /api/seller/sales (seller only: own sales + gross/earnings/monthly)
+export async function getSellerSales() {
+  return apiWrite("GET", "/api/seller/sales");
+}
+
 // GET /api/reviews/me?email=... (own reviews with product data attached)
 export async function getMyReviews(email) {
   const data = await apiWrite("GET", `/api/reviews/me?email=${encodeURIComponent(email)}`);

@@ -1,7 +1,6 @@
-// Seller dashboard (/dashboard/seller)
-import DashboardOverview from "@/components/dashboard/DashboardOverview";
-import { dashboardData } from "@/data/dashboard";
+// Seller dashboard (/dashboard/seller) - real products, sales and earnings
+import SellerOverview from "@/components/seller/SellerOverview";
 
 export default function SellerDashboardPage() {
-  return <DashboardOverview data={dashboardData.seller} />;
+  return <SellerOverview />;
 }

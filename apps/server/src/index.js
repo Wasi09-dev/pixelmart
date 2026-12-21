@@ -687,6 +687,71 @@ app.get("/api/products/:id/reviews", async (req, res) => {
   }
 });
 
+// GET /api/seller/sales (seller only - own sales, gross vs 90% earnings, monthly buckets)
+app.get("/api/seller/sales", requireSeller, async (req, res) => {
+  try {
+    const ownProducts = await products.find({ sellerId: req.user.id }).toArray();
+    const ownIds = ownProducts.map((p) => String(p._id));
+    const byId = new Map(ownProducts.map((p) => [String(p._id), p]));
+
+    const orders = ownIds.length
+      ? await purchases.find({ productId: { $in: ownIds } }).sort({ createdAt: -1 }).toArray()
+      : [];
+
+    const sales = orders.map((order) => {
+      const grossCents = order.amountCents || 0;
+      const earningsCents = Math.floor(grossCents * 0.9); // seller keeps 90%, platform 10%
+      const product = byId.get(String(order.productId));
+      return {
+        _id: order._id,
+        productId: order.productId,
+        productName: order.productName || product?.productName || "Product",
+        thumbnail: product?.thumbnail || "",
+        buyerEmail: order.userEmail,
+        amountCents: grossCents,
+        earningsCents,
+        platformFeeCents: grossCents - earningsCents,
+        paymentIntentId: order.paymentIntentId || "",
+        stripeSessionId: order.stripeSessionId || "",
+        status: order.status || "paid",
+        createdAt: order.createdAt,
+      };
+    });
+
+    const grossCents = sales.reduce((s, x) => s + x.amountCents, 0);
+    const earningsCents = sales.reduce((s, x) => s + x.earningsCents, 0);
+
+    // Last 6 months (oldest -> newest) for the earnings chart
+    const now = new Date();
+    const monthly = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthly.push({ label: d.toLocaleString("en", { month: "short" }), year: d.getFullYear(), month: d.getMonth(), grossCents: 0, earningsCents: 0, sales: 0 });
+    }
+    for (const sale of sales) {
+      const d = new Date(sale.createdAt);
+      const bucket = monthly.find((m) => m.year === d.getFullYear() && m.month === d.getMonth());
+      if (bucket) {
+        bucket.sales += 1;
+        bucket.grossCents += sale.amountCents;
+        bucket.earningsCents += sale.earningsCents;
+      }
+    }
+
+    res.json({
+      sales,
+      totalSales: sales.length,
+      grossCents,
+      earningsCents,
+      platformFeeCents: grossCents - earningsCents,
+      monthly,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load sales" });
+  }
+});
+
 // Start the server
 
 app.listen(port, () => {
