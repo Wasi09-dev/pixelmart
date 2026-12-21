@@ -14,8 +14,13 @@ export default function ProductCard({ product }) {
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface transition hover:-translate-y-1 hover:shadow-card">
-      <div className="relative aspect-[16/10] flex-none overflow-hidden">
-        <ProductMock type={product.mock} colorA={product.colorA} colorB={product.colorB} />
+      <Link href={`/products/${product.id}`} className="relative block aspect-[16/10] flex-none overflow-hidden" aria-label={`View ${product.name}`}>
+        {product.thumbnail ? (
+          // Real product image from MongoDB; falls back to the design mock below
+          <img src={product.thumbnail} alt={product.name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+        ) : (
+          <ProductMock type={product.mock} colorA={product.colorA} colorB={product.colorB} />
+        )}
         <div className="absolute left-3 right-3 top-3 z-[3] flex justify-between">
           <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-[#141527]">
             {product.fileType}
@@ -26,7 +31,7 @@ export default function ProductCard({ product }) {
             </span>
           )}
         </div>
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col gap-2 p-[18px]">
         <span className="text-xs font-extrabold uppercase tracking-[0.06em] text-primary">{product.category}</span>

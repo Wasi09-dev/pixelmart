@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import WishlistProvider from "@/components/wishlist/WishlistProvider";
 
 // Design fonts: Plus Jakarta Sans (body) + IBM Plex Mono (numbers/labels)
 const jakarta = Plus_Jakarta_Sans({
@@ -30,9 +31,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${jakarta.variable} ${plexMono.variable} antialiased`}>
-        <Navbar />
-        {children}
-        <Footer />
+        <WishlistProvider>
+          <Navbar />
+          {children}
+          <Footer />
+        </WishlistProvider>
       </body>
     </html>
   );

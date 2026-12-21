@@ -3,21 +3,29 @@
 
 export const dashboardData = {
   buyer: {
-    nav: ["Overview", "My Purchases", "Downloads", "My Reviews", "Wishlist", "Profile"],
+    nav: [{ label: "Overview", href: "/dashboard/buyer" }, "My Purchases", "Downloads", "My Reviews", { label: "Wishlist", href: "/dashboard/buyer/wishlist" }, "Profile"],
     stats: ["Total purchases", "Total spent", "Downloadable", "My reviews"],
     chartTitle: "Spending by month ($)",
     sideTitle: "Purchases by category",
     tableTitle: "Recent purchases",
   },
   seller: {
-    nav: ["Overview", "Add Product", "My Products", "Sales", "Earnings", "Reviews", "Profile"],
+    nav: [
+      { label: "Overview", href: "/dashboard/seller" },
+      { label: "Add Product", href: "/dashboard/seller/add-product" },
+      { label: "My Products", href: "/dashboard/seller/my-products" },
+      "Sales",
+      "Earnings",
+      "Reviews",
+      "Profile",
+    ],
     stats: ["Total products", "Pending review", "Total sales", "Net earnings"],
     chartTitle: "Monthly earnings ($)",
     sideTitle: "Products by status",
     tableTitle: "Best-selling products",
   },
   admin: {
-    nav: ["Overview", "Users", "Seller Applications", "Products", "Orders", "Payments", "Reviews"],
+    nav: [{ label: "Overview", href: "/dashboard/admin" }, { label: "Users", href: "/dashboard/admin/users" }, "Seller Applications", { label: "Products", href: "/dashboard/admin/products" }, "Orders", "Payments", "Reviews"],
     stats: ["Total users", "Sellers", "Pending approvals", "Gross revenue"],
     chartTitle: "Monthly revenue ($)",
     sideTitle: "Users by role",

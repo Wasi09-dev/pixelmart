@@ -5,7 +5,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { getInitials } from "@/data/home";
@@ -21,14 +22,23 @@ function getUserRole(user) {
 
 export default function DashboardShell({ role, navItems, children }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
-  const [activeNav, setActiveNav] = useState(0);
+  // Single-selection highlight: clicking any item selects ONLY that item.
+  // Navigating to a page (pathname change) clears the click and the page's
+  // own link is highlighted instead - so exactly one item is ever purple.
+  const [selectedLabel, setSelectedLabel] = useState(null);
+
+  useEffect(() => {
+    setSelectedLabel(null);
+  }, [pathname]);
 
   const user = session?.user;
   const userRole = getUserRole(user);
 
   useEffect(() => {
     if (isPending) return;
+    if (user?.banned) return; // banned screen below handles this user
     if (!user) {
       router.replace("/login");
     } else if (userRole !== role) {
@@ -40,6 +50,18 @@ export default function DashboardShell({ role, navItems, children }) {
     await authClient.signOut();
     router.push("/login");
     router.refresh();
+  }
+
+  if (!isPending && user?.banned) {
+    return (
+      <main className="mx-auto w-[min(1240px,100%-40px)] py-[72px] text-center">
+        <h2 className="mb-2 text-2xl font-extrabold">Your account has been banned</h2>
+        <p className="mb-6 text-muted">You no longer have access to PixelMart. Contact support if you think this is a mistake.</p>
+        <button type="button" onClick={handleSignOut} className="rounded-xl bg-coral px-5 py-[11px] font-bold text-white hover:brightness-105">
+          Sign out
+        </button>
+      </main>
+    );
   }
 
   if (isPending || !user || userRole !== role) {
@@ -82,19 +104,40 @@ export default function DashboardShell({ role, navItems, children }) {
             </div>
 
             <nav className="flex flex-row flex-wrap gap-[3px] lg:flex-col" aria-label={`${roleLabels[role]} dashboard`}>
-              {navItems.map((item, index) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setActiveNav(index)}
-                  className={cn(
+              {navItems.map((item) => {
+                // Nav items can be plain labels ("Profile") or links ({ label, href }).
+                const label = typeof item === "string" ? item : item.label;
+                const href = typeof item === "string" ? null : item.href;
+                const linkClass = (isActive) =>
+                  cn(
                     "rounded-[10px] px-3 py-2.5 text-left text-[15px] font-semibold text-muted hover:bg-surface2",
-                    activeNav === index && "bg-primary text-white hover:bg-primary"
-                  )}
-                >
-                  {item}
-                </button>
-              ))}
+                    isActive && "bg-primary text-white hover:bg-primary"
+                  );
+
+                // This item matches the current page (root links exact, child links also sub-pages;
+                // edit pages belong to My Products)
+                const pageActive = href
+                  ? pathname === href ||
+                    (href.split("/").length > 3 && pathname?.startsWith(`${href}/`)) ||
+                    (href.endsWith("my-products") && pathname?.includes("/edit/"))
+                  : false;
+
+                // Click selection wins while on the same page; navigation clears it (effect above)
+                const isActive = selectedLabel ? label === selectedLabel : pageActive;
+
+                if (href) {
+                  return (
+                    <Link key={label} href={href} onClick={() => setSelectedLabel(null)} className={linkClass(isActive)}>
+                      {label}
+                    </Link>
+                  );
+                }
+                return (
+                  <button key={label} type="button" onClick={() => setSelectedLabel(label)} className={linkClass(isActive)}>
+                    {label}
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 onClick={handleSignOut}

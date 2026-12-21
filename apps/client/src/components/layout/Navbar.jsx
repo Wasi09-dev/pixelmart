@@ -9,6 +9,7 @@ import { Menu, ShoppingCart, X } from "lucide-react";
 import Logo from "./Logo";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { useWishlist } from "@/components/wishlist/WishlistProvider";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -21,11 +22,22 @@ const navLinks = [
 export default function Navbar() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const cartCount = 0; // cart state comes in a later step
 
   // Logged-in user (null when signed out) - toggles Login/Register vs name + Sign out
   const { data: session } = authClient.useSession();
   const user = session?.user;
+
+  // Real wishlist count (0 for guests), kept in sync by WishlistProvider
+  const { count: cartCount } = useWishlist();
+
+  function handleCartClick() {
+    if (!user) {
+      // Guest: register first, then continue to the wishlist page
+      router.push(`/register?redirect=${encodeURIComponent("/dashboard/buyer/wishlist")}`);
+    } else {
+      router.push("/dashboard/buyer/wishlist");
+    }
+  }
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -54,8 +66,9 @@ export default function Navbar() {
           <div className="ml-auto flex items-center gap-2.5 lg:ml-0">
             <button
               type="button"
-              aria-label="Open cart"
-              className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-border bg-surface"
+              aria-label="Open wishlist"
+              onClick={handleCartClick}
+              className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-border bg-surface hover:border-primary hover:text-primary"
             >
               <ShoppingCart className="h-5 w-5" />
               <span className="absolute -right-[7px] -top-[7px] grid h-5 min-w-5 place-items-center rounded-full bg-coral px-[5px] text-[11px] font-extrabold text-white">

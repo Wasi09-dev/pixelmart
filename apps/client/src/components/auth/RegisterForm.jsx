@@ -11,6 +11,12 @@ import { authClient } from "@/lib/auth-client";
 const inputClass =
   "w-full rounded-[11px] border border-border bg-surface px-[13px] py-[10px] outline-none focus:border-primary";
 
+// After registering, return to ?redirect=... when it is a safe same-site path (e.g. the product page)
+function getRedirectPath() {
+  const value = new URLSearchParams(window.location.search).get("redirect");
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+}
+
 export default function RegisterForm() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -57,7 +63,7 @@ export default function RegisterForm() {
         return;
       }
 
-      router.push("/");
+      router.push(getRedirectPath());
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

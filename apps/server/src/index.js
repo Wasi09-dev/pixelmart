@@ -7,6 +7,7 @@ import 'dotenv/config'
 import dns from 'node:dns'
 dns.setServers(['8.8.8.8', '1.1.1.1']) 
 import { MongoClient, ObjectId } from 'mongodb';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 const app = express()
 const port = process.env.PORT || 5000
 app.use(express.json())
@@ -31,9 +32,13 @@ export async function connectToMongoDB() {
 }
 
 const connectedClient = await connectToMongoDB();
-const db = connectedClient.db('pixelproducts');
+const db = connectedClient.db('pixeldb');
+const products = db.collection('pixelproducts')
+const wishlist = db.collection('wishlist');
+// One wishlist entry per (user, product) - duplicates are rejected by MongoDB
+await wishlist.createIndex({ userEmail: 1, productId: 1 }, { unique: true });
 
-app
+
 
 app.get("/", (req, res) => {
   res.json({ message: "PixelMart server is running" });
@@ -41,6 +46,422 @@ app.get("/", (req, res) => {
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", message: "PixelMart API is healthy" });
+});
+
+// --- Products API (Explore page: search / filter / sort / pagination, all server-side) ---
+
+// Helpful lists for the filter sidebar: real categories + file types from the DB
+app.get("/api/products/meta", async (req, res) => {
+  try {
+    const [categories, fileTypes] = await Promise.all([
+      products.distinct("category", { status: "Approved" }),
+      products.distinct("fileType", { status: "Approved" }),
+    ]);
+    res.json({ categories, fileTypes });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load filter options" });
+  }
+});
+
+// GET /api/products?q=&category=&fileType=&min=&max=&rating=&sort=&page=&limit=&featured=1
+app.get("/api/products", async (req, res) => {
+  try {
+    const { q = "", category = "", fileType = "", min = "", max = "", rating = "", sort = "popular", featured = "" } = req.query;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(24, Math.max(1, Number(req.query.limit) || 6));
+
+    // ?mine=1 (seller's own list) shows all statuses; public list shows Approved only
+    const match = req.query.mine ? {} : { status: "Approved" };
+    if (req.query.sellerId) match.sellerId = req.query.sellerId;
+
+    if (q.trim()) {
+      const regex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      match.$or = [
+        { productName: regex },
+        { sellerName: regex },
+        { category: regex },
+        { tags: regex },
+      ];
+    }
+    if (category) match.category = { $in: category.split(",").map((c) => c.trim()).filter(Boolean) };
+    if (fileType) match.fileType = { $in: fileType.split(",").map((f) => f.trim()).filter(Boolean) };
+    if (rating) match.averageRating = { $gte: Number(rating) };
+
+    // Price filters use the effective price (discounted price when there is one)
+    const pipeline = [
+      { $match: match },
+      { $addFields: { effectivePrice: { $cond: [{ $gt: ["$discountPrice", 0] }, "$discountPrice", "$regularPrice"] } } },
+    ];
+
+    const priceMatch = {};
+    if (min !== "") priceMatch.$gte = Number(min);
+    if (max !== "") priceMatch.$lte = Number(max);
+    if (Object.keys(priceMatch).length) pipeline.push({ $match: { effectivePrice: priceMatch } });
+
+    let sortStage;
+    if (featured) {
+      sortStage = { averageRating: -1, totalSales: -1 };
+    } else if (sort === "low") {
+      sortStage = { effectivePrice: 1 };
+    } else if (sort === "high") {
+      sortStage = { effectivePrice: -1 };
+    } else if (sort === "recent") {
+      sortStage = { createdAt: -1 };
+    } else {
+      sortStage = { totalSales: -1 }; // popular (default)
+    }
+    pipeline.push({ $sort: sortStage });
+
+    const pageLimit = featured ? 6 : limit;
+    pipeline.push({
+      $facet: {
+        data: [{ $skip: (page - 1) * pageLimit }, { $limit: pageLimit }],
+        totalCount: [{ $count: "count" }],
+      },
+    });
+
+    const [result] = await products.aggregate(pipeline).toArray();
+    const total = result.totalCount[0]?.count || 0;
+
+    res.json({
+      products: result.data,
+      total,
+      page,
+      totalPages: Math.max(1, Math.ceil(total / pageLimit)),
+      limit: pageLimit,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load products" });
+  }
+});
+
+// --- Write APIs (seller only). JWT is issued by Better Auth in Next.js (/api/auth/token)
+// and verified here against its public JWKS. ---
+const authBaseURL = process.env.CLIENT_URL || "http://localhost:3000";
+const JWKS = createRemoteJWKSet(new URL("/api/auth/jwks", authBaseURL));
+
+async function verifyJwtUser(req, res) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) {
+    res.status(401).json({ message: "Login required" });
+    return null;
+  }
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+    return { id: payload.sub, role: payload.role, name: payload.name || "", email: payload.email || "", banned: payload.banned === true };
+  } catch (err) {
+    res.status(401).json({ message: "Invalid or expired token" });
+    return null;
+  }
+}
+
+async function requireSeller(req, res, next) {
+  const user = await verifyJwtUser(req, res);
+  if (!user) return;
+  if (user.banned) return res.status(403).json({ message: "Your account has been banned" });
+  if (user.role !== "seller" && user.role !== "admin") {
+    return res.status(403).json({ message: "Only sellers can do this" });
+  }
+  req.user = user;
+  next();
+}
+
+// Any logged-in, non-banned user (used for wishlist routes)
+async function requireUser(req, res, next) {
+  const user = await verifyJwtUser(req, res);
+  if (!user) return;
+  if (user.banned) return res.status(403).json({ message: "Your account has been banned" });
+  req.user = user;
+  next();
+}
+
+async function requireAdmin(req, res, next) {
+  const user = await verifyJwtUser(req, res);
+  if (!user) return;
+  if (user.role !== "admin") {
+    return res.status(403).json({ message: "Only admins can do this" });
+  }
+  req.user = user;
+  next();
+}
+
+function cleanProductData(body) {
+  const toList = (value) => Array.isArray(value) ? value.map(String).map((s) => s.trim()).filter(Boolean) : String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return {
+    productName: String(body.productName || "").trim(),
+    category: String(body.category || "").trim(),
+    shortDescription: String(body.shortDescription || "").trim(),
+    fullDescription: String(body.fullDescription || "").trim(),
+    thumbnail: String(body.thumbnail || "").trim(),
+    previewImages: toList(body.previewImages),
+    regularPrice: Number(body.regularPrice) || 0,
+    discountPrice: Number(body.discountPrice) || 0,
+    tags: toList(body.tags),
+    fileType: String(body.fileType || "").trim(),
+    fileSize: String(body.fileSize || "").trim(),
+  };
+}
+
+async function findProductById(id) {
+  // _id may be stored as ObjectId or as a plain string
+  const idQuery = ObjectId.isValid(id) && id.length === 24 ? { $in: [new ObjectId(id), id] } : id;
+  return products.findOne({ _id: idQuery });
+}
+
+function canEdit(product, user) {
+  return user.role === "admin" || String(product.sellerId) === String(user.id);
+}
+
+// POST /api/products  (seller creates, product goes live immediately)
+app.post("/api/products", requireSeller, async (req, res) => {
+  try {
+    const data = cleanProductData(req.body);
+    if (!data.productName || !data.category || !(data.regularPrice > 0)) {
+      return res.status(400).json({ message: "Product name, category and a valid regular price are required" });
+    }
+    const doc = {
+      ...data,
+      fileStorageKey: "",
+      sellerId: req.user.id,
+      sellerName: req.user.name,
+      averageRating: 0,
+      totalReviews: 0,
+      totalSales: 0,
+      status: "Approved",
+      createdAt: new Date().toISOString(),
+    };
+    const result = await products.insertOne(doc);
+    res.status(201).json({ ...doc, _id: result.insertedId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to create product" });
+  }
+});
+
+// PUT /api/products/:id  (seller edits own product, admin edits any)
+app.put("/api/products/:id", requireSeller, async (req, res) => {
+  try {
+    const existing = await findProductById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Product not found" });
+    if (!canEdit(existing, req.user)) return res.status(403).json({ message: "You can only edit your own products" });
+
+    const data = cleanProductData(req.body);
+    if (!data.productName || !data.category || !(data.regularPrice > 0)) {
+      return res.status(400).json({ message: "Product name, category and a valid regular price are required" });
+    }
+    const updated = await products.findOneAndUpdate(
+      { _id: existing._id },
+      { $set: data },
+      { returnDocument: "after" }
+    );
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update product" });
+  }
+});
+
+// DELETE /api/products/:id  (seller deletes own product, admin deletes any)
+app.delete("/api/products/:id", requireSeller, async (req, res) => {
+  try {
+    const existing = await findProductById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Product not found" });
+    if (!canEdit(existing, req.user)) return res.status(403).json({ message: "You can only delete your own products" });
+
+    await products.deleteOne({ _id: existing._id });
+    res.json({ message: "Product deleted" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to delete product" });
+  }
+});
+
+// --- Admin: user management (admin JWT only) ---
+const usersCollection = db.collection("user");
+const sessionsCollection = db.collection("session");
+
+function publicUser(user) {
+  if (!user) return null;
+  return {
+    _id: user._id,
+    name: user.name || "",
+    email: user.email || "",
+    image: user.image || "",
+    role: ["buyer", "seller", "admin"].includes(user.role) ? user.role : "buyer",
+    banned: user.banned === true,
+    emailVerified: user.emailVerified === true,
+    createdAt: user.createdAt || null,
+  };
+}
+
+// GET /api/admin/users
+app.get("/api/admin/users", requireAdmin, async (req, res) => {
+  try {
+    const users = await usersCollection.find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ users: users.map(publicUser), total: users.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load users" });
+  }
+});
+
+async function findUserById(id) {
+  const idQuery = ObjectId.isValid(id) && id.length === 24 ? { $in: [new ObjectId(id), id] } : id;
+  return usersCollection.findOne({ _id: idQuery });
+}
+
+// PATCH /api/admin/users/:id/role  { role: "buyer" | "seller" | "admin" }
+app.patch("/api/admin/users/:id/role", requireAdmin, async (req, res) => {
+  try {
+    const role = String(req.body.role || "");
+    if (!["buyer", "seller", "admin"].includes(role)) {
+      return res.status(400).json({ message: "Role must be buyer, seller or admin" });
+    }
+    if (String(req.params.id) === String(req.user.id)) {
+      return res.status(400).json({ message: "You cannot change your own role" });
+    }
+    const existing = await findUserById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "User not found" });
+
+    await usersCollection.updateOne({ _id: existing._id }, { $set: { role } });
+    res.json(publicUser({ ...existing, role }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to change role" });
+  }
+});
+
+// PATCH /api/admin/users/:id/ban  { banned: true | false }
+app.patch("/api/admin/users/:id/ban", requireAdmin, async (req, res) => {
+  try {
+    const banned = req.body.banned === true;
+    if (String(req.params.id) === String(req.user.id)) {
+      return res.status(400).json({ message: "You cannot ban yourself" });
+    }
+    const existing = await findUserById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "User not found" });
+
+    await usersCollection.updateOne({ _id: existing._id }, { $set: { banned } });
+    if (banned) {
+      // Ban also kills all existing login sessions for that user
+      await sessionsCollection.deleteMany({ userId: existing._id });
+    }
+    res.json(publicUser({ ...existing, banned }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update ban status" });
+  }
+});
+
+// GET /api/admin/products (admin sees every product, any status)
+app.get("/api/admin/products", requireAdmin, async (req, res) => {
+  try {
+    const all = await products.find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ products: all, total: all.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load products" });
+  }
+});
+
+// GET /api/products/:id
+app.get("/api/products/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({ message: "Invalid product id" });
+    }
+    const product = await products.findOne({ _id: { $in: [new ObjectId(id), id] }, status: "Approved" });
+    if (!product) return res.status(404).json({ message: "Product not found" });
+    res.json(product);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load product" });
+  }
+});
+
+// --- Wishlist API (JWT required; token email must match the requested email) ---
+
+function requireOwnEmail(req, res, email) {
+  if (!email) {
+    res.status(400).json({ message: "email is required" });
+    return false;
+  }
+  if (email !== req.user.email) {
+    res.status(403).json({ message: "You can only access your own wishlist" });
+    return false;
+  }
+  return true;
+}
+
+// GET /api/wishlist?email=... (full product data, newest first)
+app.get("/api/wishlist", requireUser, async (req, res) => {
+  try {
+    const email = req.query.email || "";
+    if (!requireOwnEmail(req, res, email)) return;
+
+    const entries = await wishlist.find({ userEmail: email }).sort({ createdAt: -1 }).toArray();
+    if (entries.length === 0) return res.json({ items: [], total: 0 });
+
+    const ids = entries.flatMap((e) => (ObjectId.isValid(e.productId) && e.productId.length === 24 ? [new ObjectId(e.productId), e.productId] : [e.productId]));
+    const docs = await products.find({ _id: { $in: ids } }).toArray();
+    const byId = new Map(docs.map((d) => [String(d._id), d]));
+
+    const items = entries
+      .map((e) => {
+        const doc = byId.get(String(e.productId));
+        return doc ? { ...doc, addedAt: e.createdAt } : null;
+      })
+      .filter(Boolean);
+
+    res.json({ items, total: items.length });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load wishlist" });
+  }
+});
+
+// POST /api/wishlist  { email, productId }
+app.post("/api/wishlist", requireUser, async (req, res) => {
+  try {
+    const email = req.body.email || "";
+    const productId = String(req.body.productId || "");
+    if (!requireOwnEmail(req, res, email)) return;
+    if (!/^[0-9a-fA-F]{24}$/.test(productId)) {
+      return res.status(400).json({ message: "Invalid product id" });
+    }
+    const product = await findProductById(productId);
+    if (!product || product.status !== "Approved") {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    const doc = { userEmail: email, productId, createdAt: new Date().toISOString() };
+    const result = await wishlist.insertOne(doc);
+    res.status(201).json({ ...doc, _id: result.insertedId });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Already in wishlist" });
+    }
+    console.error(err);
+    res.status(500).json({ message: "Failed to add to wishlist" });
+  }
+});
+
+// DELETE /api/wishlist/:productId?email=...
+app.delete("/api/wishlist/:productId", requireUser, async (req, res) => {
+  try {
+    const email = req.query.email || "";
+    if (!requireOwnEmail(req, res, email)) return;
+
+    const result = await wishlist.deleteOne({ userEmail: email, productId: String(req.params.productId) });
+    if (result.deletedCount === 0) return res.status(404).json({ message: "Item not found in wishlist" });
+    res.json({ message: "Removed from wishlist" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to remove from wishlist" });
+  }
 });
 
 // Start the server
