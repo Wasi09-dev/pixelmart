@@ -108,10 +108,17 @@ export default function CheckoutSummary({ id }) {
             <ShieldCheck className="mt-0.5 h-4 w-4 flex-none text-green" />
             Payments will be processed securely by Stripe and verified by our backend before your download unlocks.
           </p>
-
+  <form action="/api/checkout_sessions" method="POST">
+      <section>
+        <button type="submit" role="link">
+          Checkout
+        </button>
+      </section>
+    </form>
           <Button className="mt-6 w-full" onClick={() => showToast("Stripe checkout coming soon")}>
             Pay Now · {formatMoney(finalPrice)}
           </Button>
+          
           <p className="mt-3 text-center text-[13px] font-semibold text-muted">
             Instant download after payment · Free updates · Commercial license included
           </p>
