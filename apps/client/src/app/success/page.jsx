@@ -1,11 +1,83 @@
-import React from 'react';
+// Checkout success page (/success?session_id=...).
+// Verifies the Stripe Checkout Session on the server before claiming success.
+import Link from "next/link";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { stripe } from "@/lib/stripe";
+import { findProductById } from "@/lib/db-products";
+import { formatMoney } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 
-const SuccessPage = () => {
-    return (
-        <div>
-            
-        </div>
-    );
-};
+export default async function SuccessPage({ searchParams }) {
+  const { session_id: sessionId } = await searchParams;
 
-export default SuccessPage;
+  let stripeSession = null;
+  let product = null;
+  let loadError = false;
+
+  if (typeof sessionId === "string" && sessionId) {
+    try {
+      stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
+      const productId = stripeSession.metadata?.productId;
+      if (productId) product = await findProductById(productId);
+    } catch {
+      loadError = true;
+    }
+  }
+
+  const isPaid = stripeSession?.payment_status === "paid";
+  const amount = stripeSession?.amount_total ? stripeSession.amount_total / 100 : null;
+
+  return (
+    <main className="mx-auto w-[min(1240px,100%-40px)] py-[72px]">
+      <div className="mx-auto max-w-[560px] rounded-[22px] border border-border bg-surface p-10 text-center shadow-card">
+        {isPaid ? (
+          <>
+            <CheckCircle2 className="mx-auto mb-4 h-16 w-16 text-green" />
+            <h1 className="mb-2 text-[28px] font-extrabold tracking-[-0.02em]">Payment successful</h1>
+            <p className="mb-6 text-muted">
+              Thank you! Your payment{amount !== null ? ` of ${formatMoney(amount)}` : ""} was verified by Stripe.
+              {product ? (
+                <>
+                  {" "}You bought <b className="text-foreground">{product.productName}</b>.
+                </>
+              ) : null}
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {product && (
+                <Button asChild>
+                  <Link href={`/products/${product._id}`}>View product</Link>
+                </Button>
+              )}
+              <Button asChild variant="ghost">
+                <Link href="/explore">Continue exploring</Link>
+              </Button>
+            </div>
+            <p className="mt-5 text-[13px] font-semibold text-muted">
+              Downloads will appear in your purchases after the download step is built.
+            </p>
+          </>
+        ) : (
+          <>
+            <XCircle className="mx-auto mb-4 h-16 w-16 text-coral" />
+            <h1 className="mb-2 text-[28px] font-extrabold tracking-[-0.02em]">Payment not completed</h1>
+            <p className="mb-6 text-muted">
+              {loadError || !stripeSession
+                ? "We could not verify this payment session. If you were charged, please contact support."
+                : "This payment has not been completed yet. You can try again from the product page."}
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {product && (
+                <Button asChild>
+                  <Link href={`/checkout/${product._id}`}>Back to payment</Link>
+                </Button>
+              )}
+              <Button asChild variant="ghost">
+                <Link href="/explore">Browse products</Link>
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

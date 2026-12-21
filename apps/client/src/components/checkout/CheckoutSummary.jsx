@@ -1,5 +1,5 @@
-// Payment page (/checkout/[id]) - order summary + Pay Now placeholder.
-// Real Stripe checkout will replace the Pay Now action in a later step.
+// Payment page (/checkout/[id]) - order summary + Pay Now via Stripe Checkout.
+// The form posts productId to /api/checkout_sessions, which prices it from MongoDB.
 // Data comes through lib/api.js; guests are sent to Register and returned here.
 "use client";
 
@@ -21,7 +21,6 @@ export default function CheckoutSummary({ id }) {
   const [product, setProduct] = useState(null);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [toast, setToast] = useState("");
 
   // Guests must register/login first, then come back to this payment page
   useEffect(() => {
@@ -38,11 +37,6 @@ export default function CheckoutSummary({ id }) {
         else setLoadFailed(true);
       });
   }, [id]);
-
-  function showToast(message) {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 3000);
-  }
 
   if (isPending || !user) {
     return <main className="mx-auto w-[min(1240px,100%-40px)] py-[72px] text-muted">Loading…</main>;
@@ -86,7 +80,7 @@ export default function CheckoutSummary({ id }) {
       <h1 className="mb-8 text-[clamp(28px,4vw,40px)] font-extrabold tracking-[-0.02em]">Payment</h1>
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_420px]">
-        {/* Payment method (placeholder until Stripe) */}
+        {/* Payment method */}
         <section className="rounded-[18px] border border-border bg-surface p-6">
           <h2 className="mb-5 flex items-center gap-2 text-lg font-extrabold">
             <Lock className="h-5 w-5 text-primary" /> Payment method
@@ -99,25 +93,18 @@ export default function CheckoutSummary({ id }) {
               <b className="block">Card via Stripe</b>
               <span className="text-sm font-semibold text-muted">Visa · Mastercard · Amex</span>
             </span>
-            <span className="rounded-full bg-[#fef0c7] px-2.5 py-1 text-xs font-bold text-[#b54708] dark:bg-[#3d2c07] dark:text-[#fec84b]">
-              Coming soon
-            </span>
           </label>
 
           <p className="mt-4 flex items-start gap-2 text-sm font-semibold text-muted">
             <ShieldCheck className="mt-0.5 h-4 w-4 flex-none text-green" />
             Payments will be processed securely by Stripe and verified by our backend before your download unlocks.
           </p>
-  <form action="/api/checkout_sessions" method="POST">
-      <section>
-        <button type="submit" role="link">
-          Checkout
-        </button>
-      </section>
-    </form>
-          <Button className="mt-6 w-full" onClick={() => showToast("Stripe checkout coming soon")}>
-            Pay Now · {formatMoney(finalPrice)}
-          </Button>
+          <form action="/api/checkout_sessions" method="POST">
+            <input type="hidden" name="productId" value={product.id} />
+            <Button type="submit" className="mt-6 w-full">
+              Pay Now · {formatMoney(finalPrice)}
+            </Button>
+          </form>
           
           <p className="mt-3 text-center text-[13px] font-semibold text-muted">
             Instant download after payment · Free updates · Commercial license included
@@ -168,11 +155,6 @@ export default function CheckoutSummary({ id }) {
         </aside>
       </div>
 
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 z-[120] max-w-[calc(100%-32px)] -translate-x-1/2 rounded-[14px] bg-[#141527] px-[22px] py-3.5 text-center font-bold text-white shadow-card" role="status">
-          {toast}
-        </div>
-      )}
     </main>
   );
 }

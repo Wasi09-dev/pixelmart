@@ -1,4 +1,4 @@
-// Payment page (/checkout/[id]) - Stripe checkout comes in a later step
+// Payment page (/checkout/[id]) - Stripe Checkout, price from MongoDB
 "use client";
 
 import { useParams } from "next/navigation";
