@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { getSellerApplications, setSellerApplicationStatus } from "@/lib/api";
 import { useToast } from "@/components/toast/ToastProvider";
-import { getInitials } from "@/lib/format";
+import UserAvatar from "@/components/ui/UserAvatar";
 
 function statusClass(status) {
   if (status === "approved") return "bg-[#dcf5ea] text-[#067647] dark:bg-[#0c3527] dark:text-[#6ce9b8]";
@@ -88,13 +88,7 @@ export default function SellerApplicationsList() {
                   <tr key={application._id} className="border-b border-border last:border-b-0">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        {application.applicantImage ? (
-                          <img src={application.applicantImage} alt="" className="h-10 w-10 flex-none rounded-full object-cover" />
-                        ) : (
-                          <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-primary text-sm font-extrabold text-white">
-                            {getInitials(application.applicantName || application.email || "User")}
-                          </span>
-                        )}
+                        <UserAvatar src={application.applicantImage} name={application.applicantName || application.email} className="h-10 w-10 text-sm" />
                         <div className="min-w-0">
                           <b className="block truncate">{application.applicantName || "Unnamed user"}</b>
                           <span className="block truncate text-muted">{application.email}</span>

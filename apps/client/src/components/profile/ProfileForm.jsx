@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { getInitials } from "@/lib/format";
+import UserAvatar from "@/components/ui/UserAvatar";
 import { roleColors, roleLabels } from "@/data/dashboard";
 import { Button } from "@/components/ui/button";
 
@@ -58,13 +58,7 @@ export default function ProfileForm() {
   return (
     <form onSubmit={handleSubmit} className="max-w-[560px] rounded-[18px] border border-border bg-surface p-6" noValidate>
       <div className="mb-6 flex items-center gap-4">
-        {user.image ? (
-          <img src={user.image} alt="" className="h-16 w-16 flex-none rounded-full object-cover" />
-        ) : (
-          <span style={{ background: roleColors[roleKey] }} className="grid h-16 w-16 flex-none place-items-center rounded-full text-xl font-extrabold text-white">
-            {getInitials(user.name || "User")}
-          </span>
-        )}
+        <UserAvatar src={user.image} name={user.name} bgColor={roleColors[roleKey]} className="h-16 w-16 text-xl" />
         <div>
           <b className="block text-lg">{user.name}</b>
           <span className="inline-block rounded-full bg-surface2 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-muted">

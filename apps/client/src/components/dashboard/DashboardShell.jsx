@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { getInitials } from "@/lib/format";
+import UserAvatar from "@/components/ui/UserAvatar";
 import { roleColors, roleLabels } from "@/data/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -86,16 +86,7 @@ export default function DashboardShell({ role, navItems, children }) {
           {/* Sidebar - nav items are different for each role */}
           <aside className="border-b border-border p-5 lg:border-b-0 lg:border-r">
             <div className="mb-3.5 flex items-center gap-[11px] border-b border-border px-2 pb-[18px] pt-1.5">
-              {user.image ? (
-                <img src={user.image} alt="" className="h-11 w-11 flex-none rounded-full object-cover" />
-              ) : (
-                <span
-                  style={{ background: roleColors[role] }}
-                  className="grid h-11 w-11 flex-none place-items-center rounded-full text-base font-extrabold text-white"
-                >
-                  {getInitials(user.name || "User")}
-                </span>
-              )}
+              <UserAvatar src={user.image} name={user.name} bgColor={roleColors[role]} className="h-11 w-11 text-base" />
               <div className="min-w-0">
                 <b className="block truncate text-[15px] leading-[1.25]">{user.name}</b>
                 <span className="text-xs font-bold uppercase tracking-[0.05em] text-muted">{roleLabels[role]}</span>

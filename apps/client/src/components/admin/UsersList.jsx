@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { getUsers, setUserBanned, updateUserRole } from "@/lib/api";
-import { getInitials } from "@/lib/format";
+import UserAvatar from "@/components/ui/UserAvatar";
 import { cn } from "@/lib/utils";
 
 const ROLES = ["buyer", "seller", "admin"];
@@ -114,13 +114,7 @@ export default function UsersList() {
                   <tr key={user._id} className="border-b border-border last:border-b-0">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        {user.image ? (
-                          <img src={user.image} alt="" className="h-10 w-10 flex-none rounded-full object-cover" />
-                        ) : (
-                          <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-primary text-sm font-extrabold text-white">
-                            {getInitials(user.name || "User")}
-                          </span>
-                        )}
+                        <UserAvatar src={user.image} name={user.name} className="h-10 w-10 text-sm" />
                         <div className="min-w-0">
                           <b className="block truncate">{user.name || "Unnamed user"}{isSelf && <span className="text-muted"> (you)</span>}</b>
                           <span className="block truncate text-muted">{user.email}</span>
