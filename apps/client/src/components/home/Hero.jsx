@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, ShieldCheck, Zap } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import ProductMock from "./ProductMock";
 import { getProducts } from "@/lib/api";
 import { formatMoney, getFinalPrice } from "@/lib/format";
@@ -27,6 +28,7 @@ const heroStats = [
 
 export default function Hero() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -97,7 +99,11 @@ export default function Hero() {
         }}
       />
       <div className="relative mx-auto grid w-[min(1240px,100%-40px)] items-center gap-14 py-[76px] pb-[84px] lg:grid-cols-[1.05fr_0.95fr]">
-        <div>
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
+        >
           <span className="eyebrow !text-lime">Digital Product Marketplace</span>
           <h1 className="text-[clamp(40px,6vw,68px)] font-extrabold leading-[1.12] tracking-[-0.02em]">
             Buy pixels.
@@ -203,11 +209,15 @@ export default function Hero() {
               </div>
             ))}
           </div>
-        </div>
+        </motion.div>
 
-        {/* Collage of sample product cards */}
+        {/* Collage of sample product cards (floating animation below) */}
         <div className="relative hidden min-h-[480px] lg:block" aria-hidden="true">
-          <div className="absolute -left-1.5 bottom-[120px] grid grid-cols-6 gap-[5px]">
+          <motion.div
+            className="absolute -left-1.5 bottom-[120px] grid grid-cols-6 gap-[5px]"
+            animate={reduceMotion ? undefined : { opacity: [0.65, 1, 0.65] }}
+            transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+          >
             {Array.from({ length: 18 }).map((_, i) => (
               <i
                 key={i}
@@ -216,53 +226,108 @@ export default function Hero() {
                 }`}
               />
             ))}
-          </div>
+          </motion.div>
 
-          <div className="absolute right-[18px] top-0 z-[4] flex items-center gap-[11px] rounded-[14px] border border-white/15 bg-[#1d1f38] px-[15px] py-[11px] shadow-[0_18px_40px_rgba(0,0,0,0.4)]">
-            <Zap className="h-5 w-5 text-lime" />
-            <div>
-              <b className="block text-sm leading-[1.25]">Instant download</b>
-              <small className="text-xs text-[#a6abc0]">Right after payment</small>
-            </div>
-          </div>
+          <motion.div
+            className="absolute right-[18px] top-0 z-[4]"
+            initial={reduceMotion ? false : { opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.55, ease: "easeOut" }}
+          >
+            <motion.div
+              animate={reduceMotion ? undefined : { y: [0, -7, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              className="flex items-center gap-[11px] rounded-[14px] border border-white/15 bg-[#1d1f38] px-[15px] py-[11px] shadow-[0_18px_40px_rgba(0,0,0,0.4)]"
+            >
+              <Zap className="h-5 w-5 text-lime" />
+              <div>
+                <b className="block text-sm leading-[1.25]">Instant download</b>
+                <small className="text-xs text-[#a6abc0]">Right after payment</small>
+              </div>
+            </motion.div>
+          </motion.div>
 
-          <div className="absolute left-0 top-2 z-[2] w-[300px] -rotate-3 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]">
-            <div className="relative h-[150px]">
-              <ProductMock type="dashboard" colorA="#5a3df0" colorB="#1b6bff" />
-            </div>
-            <div className="px-4 py-3.5">
-              <b className="block text-[15px]">Nova Admin Dashboard</b>
-              <small className="font-semibold text-[#6a7085]">UI Kit · $49 · ★ 4.9</small>
-            </div>
-          </div>
+          <motion.div
+            className="absolute left-0 top-2 z-[2] w-[300px]"
+            initial={reduceMotion ? false : { opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.15, ease: "easeOut" }}
+          >
+            <motion.div
+              animate={reduceMotion ? undefined : { y: [0, -10, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              className="-rotate-3 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]"
+            >
+              <div className="relative h-[150px]">
+                <ProductMock type="dashboard" colorA="#5a3df0" colorB="#1b6bff" />
+              </div>
+              <div className="px-4 py-3.5">
+                <b className="block text-[15px]">Nova Admin Dashboard</b>
+                <small className="font-semibold text-[#6a7085]">UI Kit · $49 · ★ 4.9</small>
+              </div>
+            </motion.div>
+          </motion.div>
 
-          <div className="absolute right-0 top-[88px] w-[270px] rotate-3 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]">
-            <div className="relative h-[150px]">
-              <ProductMock type="icons" colorA="#ff5a36" colorB="#f5a400" />
-            </div>
-            <div className="px-4 py-3.5">
-              <b className="block text-[15px]">Pixel Icon Pack</b>
-              <small className="font-semibold text-[#6a7085]">Graphics · $19 · ★ 4.8</small>
-            </div>
-          </div>
+          <motion.div
+            className="absolute right-0 top-[88px] w-[270px]"
+            initial={reduceMotion ? false : { opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.3, ease: "easeOut" }}
+          >
+            <motion.div
+              animate={reduceMotion ? undefined : { y: [0, -12, 0] }}
+              transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
+              className="rotate-3 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]"
+            >
+              <div className="relative h-[150px]">
+                <ProductMock type="icons" colorA="#ff5a36" colorB="#f5a400" />
+              </div>
+              <div className="px-4 py-3.5">
+                <b className="block text-[15px]">Pixel Icon Pack</b>
+                <small className="font-semibold text-[#6a7085]">Graphics · $19 · ★ 4.8</small>
+              </div>
+            </motion.div>
+          </motion.div>
 
-          <div className="absolute bottom-0 left-[18px] z-[3] w-[250px] rotate-2 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]">
-            <div className="relative h-[150px]">
-              <ProductMock type="ebook" colorA="#00a878" colorB="#5a3df0" />
-            </div>
-            <div className="px-4 py-3.5">
-              <b className="block text-[15px]">Design Systems Guide</b>
-              <small className="font-semibold text-[#6a7085]">E-book · $29 · ★ 5.0</small>
-            </div>
-          </div>
+          <motion.div
+            className="absolute bottom-0 left-[18px] z-[3] w-[250px]"
+            initial={reduceMotion ? false : { opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.45, ease: "easeOut" }}
+          >
+            <motion.div
+              animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 1.1 }}
+              className="rotate-2 overflow-hidden rounded-[18px] bg-white text-[#11131f] shadow-[0_30px_70px_rgba(0,0,0,0.45)]"
+            >
+              <div className="relative h-[150px]">
+                <ProductMock type="ebook" colorA="#00a878" colorB="#5a3df0" />
+              </div>
+              <div className="px-4 py-3.5">
+                <b className="block text-[15px]">Design Systems Guide</b>
+                <small className="font-semibold text-[#6a7085]">E-book · $29 · ★ 5.0</small>
+              </div>
+            </motion.div>
+          </motion.div>
 
-          <div className="absolute bottom-14 right-2 z-[4] flex items-center gap-[11px] rounded-[14px] border border-white/15 bg-[#1d1f38] px-[15px] py-[11px] shadow-[0_18px_40px_rgba(0,0,0,0.4)]">
-            <ShieldCheck className="h-5 w-5 text-lime" />
-            <div>
-              <b className="block text-sm leading-[1.25]">Secure checkout</b>
-              <small className="text-xs text-[#a6abc0]">Stripe / SSLCommerz</small>
-            </div>
-          </div>
+          <motion.div
+            className="absolute bottom-14 right-2 z-[4]"
+            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.7, ease: "easeOut" }}
+          >
+            <motion.div
+              animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+              className="flex items-center gap-[11px] rounded-[14px] border border-white/15 bg-[#1d1f38] px-[15px] py-[11px] shadow-[0_18px_40px_rgba(0,0,0,0.4)]"
+            >
+              <ShieldCheck className="h-5 w-5 text-lime" />
+              <div>
+                <b className="block text-sm leading-[1.25]">Secure checkout</b>
+                <small className="text-xs text-[#a6abc0]">Stripe / SSLCommerz</small>
+              </div>
+            </motion.div>
+          </motion.div>
         </div>
       </div>
     </section>
