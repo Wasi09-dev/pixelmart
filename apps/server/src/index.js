@@ -8,16 +8,19 @@ import dns from 'node:dns'
 dns.setServers(['8.8.8.8', '1.1.1.1']) 
 import { MongoClient, ObjectId } from 'mongodb';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import Stripe from 'stripe';
 const app = express()
 const port = process.env.PORT || 5000
-app.use(express.json())
-app.use(cors())
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:3000",
     credentials: true,
   })
 );
+
+// Stripe webhook MUST be registered before express.json() (needs the raw body
+// to verify Stripe's signature). Handler is defined further below.
+app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
 
 app.use(express.json());
 const client = new MongoClient(`mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.czr1hjo.mongodb.net/`);
@@ -190,6 +193,7 @@ async function requireUser(req, res, next) {
 async function requireAdmin(req, res, next) {
   const user = await verifyJwtUser(req, res);
   if (!user) return;
+  if (user.banned) return res.status(403).json({ message: "Your account has been banned" });
   if (user.role !== "admin") {
     return res.status(403).json({ message: "Only admins can do this" });
   }
@@ -838,6 +842,67 @@ app.get("/api/seller/reviews", requireSeller, async (req, res) => {
     res.status(500).json({ message: "Failed to load reviews" });
   }
 });
+
+// --- Stripe webhook: records purchases even if the buyer closes the tab ---
+// Instances are created lazily inside the handler so a missing Stripe key
+// can never crash the whole API at startup.
+async function handleStripeWebhook(req, res) {
+  const signature = req.headers["stripe-signature"];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    console.error("STRIPE_WEBHOOK_SECRET is not set - webhook cannot be verified");
+    return res.status(500).json({ message: "Webhook secret not configured" });
+  }
+  if (!process.env.STRIPE_SECRET_KEY) {
+    console.error("STRIPE_SECRET_KEY is not set on the server - webhook cannot be processed");
+    return res.status(500).json({ message: "Stripe secret key not configured on server" });
+  }
+  let event;
+  try {
+    const stripeServer = new Stripe(process.env.STRIPE_SECRET_KEY);
+    event = stripeServer.webhooks.constructEvent(req.body, signature, webhookSecret);
+  } catch (err) {
+    console.error("Stripe webhook signature verification failed:", err.message);
+    return res.status(400).json({ message: "Invalid webhook signature" });
+  }
+
+  try {
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object;
+      if (session.payment_status === "paid" && session.metadata?.productId) {
+        const product = await findProductById(session.metadata.productId);
+        if (product) {
+          const doc = {
+            userId: session.metadata.userId || "",
+            userEmail: session.metadata.userEmail || session.customer_email || "",
+            productId: String(product._id),
+            productName: product.productName || "",
+            sellerId: product.sellerId || "",
+            sellerName: product.sellerName || "",
+            amountCents: session.amount_total || 0,
+            currency: session.currency || "usd",
+            stripeSessionId: session.id,
+            paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || "",
+            status: "paid",
+            createdAt: new Date().toISOString(),
+            source: "webhook",
+          };
+          try {
+            await purchases.insertOne(doc);
+            await products.updateOne({ _id: product._id }, { $inc: { totalSales: 1 } });
+          } catch (err) {
+            if (err.code !== 11000) throw err; // duplicate = success page already recorded it
+          }
+        }
+      }
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.error("Stripe webhook handling failed:", err);
+    res.status(500).json({ message: "Webhook handling failed" });
+  }
+}
 
 // Start the server
 

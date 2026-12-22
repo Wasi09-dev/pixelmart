@@ -11,7 +11,7 @@ export const auth = betterAuth({
     additionalFields: {
       role: {
         type: ["buyer", "seller", "admin"],
-        input: true,
+        input: false,
         defaultValue: "buyer",
       },
       banned: {
